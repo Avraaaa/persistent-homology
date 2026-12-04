@@ -165,7 +165,7 @@ public:
                 for (int j = i + 1; j < n; j++)
                 {
                     double d1 = distanceMatrix[j][i];
-                    //pruning
+                    // pruning
                     if (d1 > threshold)
                     {
                         continue;
@@ -197,7 +197,7 @@ public:
             {
                 for (int j = i + 1; j < n; j++)
                 {
-                    //pruning
+                    // pruning
                     double d1 = distanceMatrix[j][i];
 
                     if (d1 > threshold)
@@ -295,12 +295,12 @@ public:
         for (int i = 0; i < n; i++)
         {
             const vector<int> &temp = filtration[i].vertices;
-            vector<vector<int>> combinations = getCombinations(temp);
             // 0-dimensional simplices no have boundary
-            if (temp.size() == 1)
+            if (temp.size() <= 2)
             {
                 continue;
             }
+            vector<vector<int>> combinations = getCombinations(temp);
             for (int j = 0; j < combinations.size(); j++)
             {
                 boundaryMatrix[i].push_back(lookup.at(combinations[j]));
@@ -308,6 +308,66 @@ public:
             sort(boundaryMatrix[i].begin(), boundaryMatrix[i].end());
         }
         return boundaryMatrix;
+    }
+};
+
+class DisjointSet
+{
+private:
+    vector<int> parent;
+    vector<int> rank;
+    vector<int> oldest;
+
+public:
+    DisjointSet(int n)
+    {
+        parent.resize(n);
+        rank.resize(n, 0);
+        oldest.resize(n);
+
+        for (int i = 0; i < n; i++)
+        {
+            parent[i] = i;
+            oldest[i] = i;
+        }
+    }
+
+    int find(int x)
+    {
+        if (parent[x] != x)
+        {
+            parent[x] = find(parent[x]);
+        }
+        return parent[x];
+    }
+
+    int unite(int x, int y)
+    {
+        int rootX = find(x);
+        int rootY = find(y);
+
+        if (rootX == rootY)
+        {
+            return -1;
+        }
+
+        int birth = max(oldest[rootX], oldest[rootY]);
+        int survivor = min(oldest[rootX], oldest[rootY]);
+
+        if (rank[rootX] < rank[rootY])
+        {
+            swap(rootX, rootY);
+        }
+
+        parent[rootY] = rootX;
+        oldest[rootX] = survivor;
+
+        if (rank[rootX] == rank[rootY])
+        {
+            rank[rootX]++;
+        }
+
+        return birth;
     }
 };
 
@@ -322,8 +382,38 @@ public:
         vector<int> lowOfColumn(n, -1);
         unordered_map<int, int> lowestRowToColumn;
 
+        int numberOfVertices = 0;
+
         for (int i = 0; i < n; i++)
         {
+            if (filtration[i].dimension == 0)
+            {
+                numberOfVertices++;
+            }
+        }
+
+        DisjointSet dsu(numberOfVertices);
+
+        for (int i = 0; i < n; i++)
+        {
+            if (filtration[i].dimension == 0)
+            {
+                continue;
+            }
+
+            if (filtration[i].dimension == 1)
+            {
+                int birth = dsu.unite(filtration[i].vertices[0], filtration[i].vertices[1]);
+                lowOfColumn[i] = birth;
+
+                if (birth != -1)
+                {
+                    killed[birth] = 1;
+                }
+
+                continue;
+            }
+
             int temp_low = getLow(B, i);
 
             while (temp_low != -1 && lowestRowToColumn.count(temp_low) != 0)
