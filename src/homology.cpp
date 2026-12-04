@@ -88,10 +88,23 @@ public:
 class vietorisRips
 {
 public:
-    static vector<Simplex> filter(vector<Point> points)
+    static vector<Simplex> filter(const vector<Point> &points)
     {
         int n = points.size();
         vector<Simplex> filtration;
+
+        vector<vector<double>> distanceMatrix(n);
+
+        for (int i = 0; i < n; i++)
+        {
+
+            distanceMatrix[i].resize(i);
+
+            for (int j = 0; j < i; j++)
+            {
+                distanceMatrix[i][j] = Point::calcDistance(points[i], points[j]);
+            }
+        }
 
         // add 0-simplices(vertices)
         for (int i = 0; i < n; i++)
@@ -105,7 +118,7 @@ public:
         {
             for (int j = i + 1; j < n; j++)
             {
-                double distance_as_birthtime = Point::calcDistance(points[i], points[j]);
+                double distance_as_birthtime = distanceMatrix[j][i];
                 Simplex s = Simplex(distance_as_birthtime, 1, vector<int>{i, j});
                 filtration.push_back(s);
             }
@@ -118,9 +131,10 @@ public:
             {
                 for (int k = j + 1; k < n; k++)
                 {
-                    double d1 = Point::calcDistance(points[i], points[j]);
-                    double d2 = Point::calcDistance(points[j], points[k]);
-                    double d3 = Point::calcDistance(points[i], points[k]);
+                    double d1 = distanceMatrix[j][i];
+                    double d2 = distanceMatrix[k][j];
+                    double d3 = distanceMatrix[k][i];
+
                     double distance_as_birthtime = max({d1, d2, d3});
 
                     Simplex s = Simplex(distance_as_birthtime, 2, vector<int>{i, j, k});
@@ -138,12 +152,12 @@ public:
                 {
                     for (int l = k + 1; l < n; l++)
                     {
-                        double d1 = Point::calcDistance(points[i], points[j]);
-                        double d2 = Point::calcDistance(points[i], points[k]);
-                        double d3 = Point::calcDistance(points[i], points[l]);
-                        double d4 = Point::calcDistance(points[j], points[k]);
-                        double d5 = Point::calcDistance(points[j], points[l]);
-                        double d6 = Point::calcDistance(points[k], points[l]);
+                        double d1 = distanceMatrix[j][i];
+                        double d2 = distanceMatrix[k][i];
+                        double d3 = distanceMatrix[l][i];
+                        double d4 = distanceMatrix[k][j];
+                        double d5 = distanceMatrix[l][j];
+                        double d6 = distanceMatrix[l][k];
                         double distance_as_birthtime = max({d1, d2, d3, d4, d5, d6});
 
                         Simplex s = Simplex(distance_as_birthtime, 3, vector<int>{i, j, k, l});
@@ -175,7 +189,7 @@ class BoundaryMatrix
 public:
     // for now gonna use dense matrix ig
     // for future me sparse vector uwu
-    static vector<vector<int>> getCombinations(vector<int> vertices)
+    static vector<vector<int>> getCombinations(const vector<int> &vertices)
     {
         vector<vector<int>> combinations;
 
@@ -197,11 +211,11 @@ public:
         return combinations;
     }
 
-    static vector<vector<int>> getBoundaryMatrix(vector<Simplex> filtration)
+    static vector<vector<int>> getBoundaryMatrix(const vector<Simplex> &filtration)
     {
 
         int n = filtration.size();
-        vector<vector<int>> boundaryMatrix(n, vector<int>(n, 0));
+        vector<vector<int>> boundaryMatrix(n);
         unordered_map<vector<int>, int, VectorHash> lookup;
 
         for (int i = 0; i < n; i++)
@@ -211,7 +225,7 @@ public:
 
         for (int i = 0; i < n; i++)
         {
-            vector<int> temp = filtration[i].vertices;
+            const vector<int> &temp = filtration[i].vertices;
             vector<vector<int>> combinations = getCombinations(temp);
             // 0-dimensional simplices no have boundary
             if (temp.size() == 1)
@@ -220,7 +234,7 @@ public:
             }
             for (int j = 0; j < combinations.size(); j++)
             {
-                boundaryMatrix[lookup.at(combinations[j])][i] = 1;
+                boundaryMatrix[i].push_back(lookup.at(combinations[j]));
             }
         }
         return boundaryMatrix;
@@ -231,7 +245,7 @@ class Persistence
 {
 
 public:
-    static vector<Interval> reduction(vector<vector<int>> &B, vector<Simplex> &filtration)
+    static vector<Interval> reduction(vector<vector<int>> &B, const vector<Simplex> &filtration)
     {
         int n = B.size();
         vector<int> killed(n, 0);
@@ -297,7 +311,7 @@ public:
         return intervals;
     }
 
-    static void printIntervals(vector<Interval> intervals)
+    static void printIntervals(const vector<Interval> &intervals)
     {
         ofstream file;
         file.open("all_intervals");
@@ -317,10 +331,9 @@ public:
         }
 
         file.close();
-
     }
 
-    static void printImportantIntervals(vector<Interval> intervals)
+    static void printImportantIntervals(const vector<Interval> &intervals)
     {
         ofstream file;
         file.open("useful_intervals");
@@ -363,10 +376,9 @@ public:
         }
 
         file.close();
-
     }
 
-    static void printBettiNumbers(vector<Interval> intervals)
+    static void printBettiNumbers(const vector<Interval> &intervals)
     {
         ofstream file;
         file.open("betti_numbers");
@@ -416,31 +428,26 @@ public:
         }
 
         file.close();
-
     }
 
 private:
     static int getLow(const vector<vector<int>> &B, int col)
     {
-        int low = -1;
-
-        for (int i = B.size() - 1; i >= 0; i--)
+        if (B[col].empty())
         {
-            if (B[i][col] == 1)
-            {
-                low = i;
-                return low;
-            }
+            return -1;
         }
-        return low;
+        return B[col].back();
     }
 
     static void xorColumn(vector<vector<int>> &B, int src, int dest)
     {
-        for (int row = B.size() - 1; row >= 0; row--)
-        {
-            B[row][dest] ^= B[row][src];
-        }
+        // symmetric differences
+        vector<int> temp;
+
+        set_symmetric_difference(B[src].begin(), B[src].end(), B[dest].begin(), B[dest].end(), back_inserter(temp));
+
+        B[dest].swap(temp);
     }
 };
 
