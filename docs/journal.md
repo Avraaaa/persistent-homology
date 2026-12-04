@@ -22,11 +22,19 @@
 
 2. Add support for 3 simplices.
 
+## 4th December, 2026
+
+1. Made it work with points that have any number of coordinates.
+
+2. Changed the boundary matrix to use sparse columns.
+
+3. Added a distance matrix so I don't calculate the same distances again.
+
 ### Next goals
 
-1. Have to investigate further into what the differences between these two approaches are, pros and cons, and the way to implement the latter.
+1. Have to understand the difference between max pairwise distance and enclosing radius, and how to use the latter.
 
-2. Implement it using sparse boundary representation.
+2. Try the enclosing radius approach Ripser uses when no cutoff is given.
 
 
 
