@@ -164,9 +164,15 @@ public:
             {
                 for (int j = i + 1; j < n; j++)
                 {
+                    double d1 = distanceMatrix[j][i];
+                    //pruning
+                    if (d1 > threshold)
+                    {
+                        continue;
+                    }
+
                     for (int k = j + 1; k < n; k++)
                     {
-                        double d1 = distanceMatrix[j][i];
                         double d2 = distanceMatrix[k][j];
                         double d3 = distanceMatrix[k][i];
 
@@ -191,14 +197,27 @@ public:
             {
                 for (int j = i + 1; j < n; j++)
                 {
+                    //pruning
+                    double d1 = distanceMatrix[j][i];
+
+                    if (d1 > threshold)
+                    {
+                        continue;
+                    }
+
                     for (int k = j + 1; k < n; k++)
                     {
+                        double d2 = distanceMatrix[k][i];
+                        double d4 = distanceMatrix[k][j];
+
+                        if (max({d1, d2, d4}) > threshold)
+                        {
+                            continue;
+                        }
+
                         for (int l = k + 1; l < n; l++)
                         {
-                            double d1 = distanceMatrix[j][i];
-                            double d2 = distanceMatrix[k][i];
                             double d3 = distanceMatrix[l][i];
-                            double d4 = distanceMatrix[k][j];
                             double d5 = distanceMatrix[l][j];
                             double d6 = distanceMatrix[l][k];
 
