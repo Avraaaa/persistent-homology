@@ -88,10 +88,15 @@ public:
 class vietorisRips
 {
 public:
-    static vector<Simplex> filter(const vector<Point> &points)
+    static vector<Simplex> filter(const vector<Point> &points, int maxDim)
     {
         int n = points.size();
         vector<Simplex> filtration;
+
+        if (n == 0)
+        {
+            return filtration;
+        }
 
         vector<vector<double>> distanceMatrix(n);
 
@@ -106,6 +111,29 @@ public:
             }
         }
 
+        double threshold = numeric_limits<double>::infinity();
+
+        for (int i = 0; i < n; i++)
+        {
+
+            double maxDistance = 0.0;
+
+            for (int j = 0; j < n; j++)
+            {
+                if (i == j)
+                {
+                    continue;
+                }
+
+                double distance = distanceMatrix[max(i, j)][min(i, j)];
+                maxDistance = max(maxDistance, distance);
+            }
+
+            threshold = min(threshold, maxDistance);
+        }
+
+        cout << "Enclosing radius " << threshold << endl;
+
         // add 0-simplices(vertices)
         for (int i = 0; i < n; i++)
         {
@@ -119,49 +147,71 @@ public:
             for (int j = i + 1; j < n; j++)
             {
                 double distance_as_birthtime = distanceMatrix[j][i];
+
+                if (distance_as_birthtime > threshold)
+                {
+                    continue;
+                }
                 Simplex s = Simplex(distance_as_birthtime, 1, vector<int>{i, j});
                 filtration.push_back(s);
             }
         }
 
         // add 2-simplices(triangles)
-        for (int i = 0; i < n; i++)
+        if (maxDim >= 1)
         {
-            for (int j = i + 1; j < n; j++)
+            for (int i = 0; i < n; i++)
             {
-                for (int k = j + 1; k < n; k++)
+                for (int j = i + 1; j < n; j++)
                 {
-                    double d1 = distanceMatrix[j][i];
-                    double d2 = distanceMatrix[k][j];
-                    double d3 = distanceMatrix[k][i];
+                    for (int k = j + 1; k < n; k++)
+                    {
+                        double d1 = distanceMatrix[j][i];
+                        double d2 = distanceMatrix[k][j];
+                        double d3 = distanceMatrix[k][i];
 
-                    double distance_as_birthtime = max({d1, d2, d3});
+                        double distance_as_birthtime = max({d1, d2, d3});
 
-                    Simplex s = Simplex(distance_as_birthtime, 2, vector<int>{i, j, k});
-                    filtration.push_back(s);
+                        if (distance_as_birthtime > threshold)
+                        {
+                            continue;
+                        }
+
+                        Simplex s = Simplex(distance_as_birthtime, 2, vector<int>{i, j, k});
+                        filtration.push_back(s);
+                    }
                 }
             }
         }
 
         // add 3-simplices(tetrahedrons)
-        for (int i = 0; i < n; i++)
+        if (maxDim >= 2)
         {
-            for (int j = i + 1; j < n; j++)
+            for (int i = 0; i < n; i++)
             {
-                for (int k = j + 1; k < n; k++)
+                for (int j = i + 1; j < n; j++)
                 {
-                    for (int l = k + 1; l < n; l++)
+                    for (int k = j + 1; k < n; k++)
                     {
-                        double d1 = distanceMatrix[j][i];
-                        double d2 = distanceMatrix[k][i];
-                        double d3 = distanceMatrix[l][i];
-                        double d4 = distanceMatrix[k][j];
-                        double d5 = distanceMatrix[l][j];
-                        double d6 = distanceMatrix[l][k];
-                        double distance_as_birthtime = max({d1, d2, d3, d4, d5, d6});
+                        for (int l = k + 1; l < n; l++)
+                        {
+                            double d1 = distanceMatrix[j][i];
+                            double d2 = distanceMatrix[k][i];
+                            double d3 = distanceMatrix[l][i];
+                            double d4 = distanceMatrix[k][j];
+                            double d5 = distanceMatrix[l][j];
+                            double d6 = distanceMatrix[l][k];
 
-                        Simplex s = Simplex(distance_as_birthtime, 3, vector<int>{i, j, k, l});
-                        filtration.push_back(s);
+                            double distance_as_birthtime = max({d1, d2, d3, d4, d5, d6});
+
+                            if (distance_as_birthtime > threshold)
+                            {
+                                continue;
+                            }
+
+                            Simplex s = Simplex(distance_as_birthtime, 3, vector<int>{i, j, k, l});
+                            filtration.push_back(s);
+                        }
                     }
                 }
             }
@@ -170,7 +220,7 @@ public:
         //  sort first by time then by dimension
         sort(filtration.begin(), filtration.end(), [](const Simplex &s1, const Simplex &s2)
              {
-            if(fabs(s1.birth_time-s2.birth_time)>1e-9){
+            if(s1.birth_time != s2.birth_time){
                 return s1.birth_time<s2.birth_time;
             }
             if(s1.dimension!=s2.dimension){
@@ -246,7 +296,7 @@ class Persistence
 {
 
 public:
-    static vector<Interval> reduction(vector<vector<int>> &B, const vector<Simplex> &filtration)
+    static vector<Interval> reduction(vector<vector<int>> &B, const vector<Simplex> &filtration, int maxDim)
     {
         int n = B.size();
         vector<int> killed(n, 0);
@@ -294,7 +344,7 @@ public:
         // infinite intervals
         for (int birth = 0; birth < n; birth++)
         {
-            if (lowOfColumn[birth] == -1 && killed[birth] == 0)
+            if (lowOfColumn[birth] == -1 && killed[birth] == 0 && filtration[birth].dimension <= maxDim)
             {
                 int dimension = filtration[birth].dimension;
 
@@ -340,19 +390,9 @@ public:
         file.open("useful_intervals");
 
         double eps = 1e-6;
-        int maxDimension = 0;
 
         for (int i = 0; i < intervals.size(); i++)
         {
-            maxDimension = max(maxDimension, intervals[i].dimension);
-        }
-
-        for (int i = 0; i < intervals.size(); i++)
-        {
-            if (intervals[i].dimension >= maxDimension)
-            {
-                continue;
-            }
 
             if (intervals[i].death != -1)
             {
@@ -379,17 +419,12 @@ public:
         file.close();
     }
 
-    static void printBettiNumbers(const vector<Interval> &intervals)
+    static void printBettiNumbers(const vector<Interval> &intervals, int maxDim)
     {
         ofstream file;
         file.open("betti_numbers");
 
-        int maxDimension = 0;
-
-        for (int i = 0; i < intervals.size(); i++)
-        {
-            maxDimension = max(maxDimension, intervals[i].dimension);
-        }
+        int maxDimension = maxDim;
 
         vector<int> totalIntervals(maxDimension + 1, 0);
         vector<int> killedIntervals(maxDimension + 1, 0);
@@ -514,17 +549,19 @@ vector<Point> loadFromFile(string filename)
 
 int main()
 {
+    int maxDim = 1;
+
     vector<Point> points = loadFromFile("../point_generator/circle.txt");
 
-    vector<Simplex> filtration = vietorisRips::filter(points);
+    vector<Simplex> filtration = vietorisRips::filter(points, maxDim);
 
     vector<vector<int>> B = BoundaryMatrix::getBoundaryMatrix(filtration);
 
-    vector<Interval> intervals = Persistence::reduction(B, filtration);
+    vector<Interval> intervals = Persistence::reduction(B, filtration, maxDim);
 
     Persistence::printIntervals(intervals);
     Persistence::printImportantIntervals(intervals);
-    Persistence::printBettiNumbers(intervals);
+    Persistence::printBettiNumbers(intervals, maxDim);
 
     return 0;
 }
