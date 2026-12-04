@@ -236,6 +236,7 @@ public:
             {
                 boundaryMatrix[i].push_back(lookup.at(combinations[j]));
             }
+            sort(boundaryMatrix[i].begin(), boundaryMatrix[i].end());
         }
         return boundaryMatrix;
     }
